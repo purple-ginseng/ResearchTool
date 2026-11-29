@@ -116,6 +116,10 @@ window.RT = (() => {
     return loaded.get(href);
   }
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+  // The text of a PDF page (pdf.js getTextContent()) before its text layer is made: the generic font families are
+  // replaced by named ones. A generic family is resolved by language, and pdf.js measures on a canvas that has none.
+  const TEXT_FONTS = { 'sans-serif': 'Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', monospace: 'Menlo, Consolas, "Courier New", monospace' };
+  const pdfTextFonts = (tc) => { for (const st of Object.values((tc && tc.styles) || {})) if (st && TEXT_FONTS[st.fontFamily]) st.fontFamily = TEXT_FONTS[st.fontFamily]; return tc; };
   let vditorIcons = null;
   const vendor = {
     VDITOR_CDN: '/vendor/vditor', // pass as Vditor option  cdn
@@ -718,7 +722,7 @@ window.RT = (() => {
   document.addEventListener('click', citeGo, true);
   document.addEventListener('keydown', citeGo, true);
 
-  return { $, $$, esc, debounce, enc, api, downloadFile, toast, errors, reportError, confirm: confirmDlg, ask: askDlg, ls, icon, crest, authorsShort, byline, loadScript, loadCss, vendor, cite,
+  return { $, $$, esc, debounce, enc, api, downloadFile, toast, errors, reportError, confirm: confirmDlg, ask: askDlg, ls, icon, crest, authorsShort, byline, loadScript, loadCss, vendor, pdfTextFonts, cite,
     on, off, emit, state, views, registerView, setView, claudeContext, addFlusher, flush,
     menu, banner, emptyState, nav, modKey, isMac: MAC, kbd, exportReferences };
 })();

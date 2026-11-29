@@ -344,6 +344,13 @@ lib/figures.js            the figures and tables of a PDF, found LOCALLY (no AI 
                           Needs poppler (pdftotext -bbox-layout, pdftoppm); without it list() rejects 501 {unavailable}.
                           See "Figures" below. Routes: lib/routes/figures.js. Tests: node scripts/test-figures.js
 lib/overleaf.js           git plumbing for Overleaf sync, link storage (settings.json "overleafLinks")
+lib/restart.js            starting again by itself once the program files changed: role() -> 'launcher' | 'child' | 'plain'
+                          (RT_NO_RESTART=1, --inspect); launch(script) - the launcher, which forks the server and forks
+                          it again when it asks ({rt: 'restart'} + exit code 75); attach({updater, busy, root}) - the
+                          server's side: every 5 s updater.pending(), the program files settled (signature) and
+                          startable (problem: compiled, never run), nothing going on (server.js busy(): requests,
+                          a save in the last 15 s, core.work / a running tool); state() -> {on, waiting}, sent with
+                          every answer of /api/update as autoRestart. Tests: scripts/test-restart.js
 lib/update.js             the app's own updates: createUpdater({root, ...}) -> {status, check, tick, schedule, kick, boot};
                           real() = the one updater of the app folder; configure(s, b) validates the autoUpdate setting.
                           An opt-in, fast-forward-only `git merge --ff-only` of the official repository's main branch.

@@ -3,6 +3,13 @@
 // Runs on macOS, Linux and Windows (what differs is in lib/platform.js).
 // This file: bootstrap, static files, the same-origin security gate and the router. Everything else lives in
 // lib/core.js (shared helpers) and lib/routes/*.js (one module per feature). See ARCHITECTURE.md.
+// `node server.js` first becomes the launcher that starts the server again when the program files have changed
+// (lib/restart.js); the server itself is its child. RT_NO_RESTART=1: one process, no restart by itself.
+const restart = require('./lib/restart');
+const ROLE = restart.role();
+if (ROLE === 'launcher') { restart.launch(__filename); return; }
+delete process.env.RT_CHILD; // (the tools the server starts must not look like a launcher's child)
+
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,6 +67,7 @@ async function handle(req, res) {
   const seg = p.split('/').filter(Boolean);
   const deny = forbidden(req, seg[0] === 'api');
   if (deny) return send(res, 403, { error: deny });
+  if (req.method !== 'GET' && req.method !== 'HEAD') { lastWrite = Date.now(); res.once('close', () => { lastWrite = Date.now(); }); } // (only what passed the gate: another web site cannot hold a restart back)
 
   if (seg[0] !== 'api') return serveStatic(res, p);
 
@@ -75,7 +83,14 @@ async function handle(req, res) {
   send(res, 404, { error: 'Unknown endpoint' });
 }
 
+// what is going on at this moment, for the restart by itself: a request being answered (an AI answer is one for as
+// long as it is written), something saved a moment ago (a page that is being typed into saves every few seconds),
+// a tool or a job (core.work)
+let inflight = 0, lastWrite = 0;
+const busy = () => (inflight > 0 ? 'request' : Date.now() - lastWrite < 15000 ? 'saved' : core.working()[0] || null);
 http.createServer((req, res) => {
+  inflight++;
+  res.once('close', () => { inflight--; });
   handle(req, res).catch((e) => {
     if (!e.status) console.error(e);
     if (!res.headersSent) send(res, e.status || 500, { error: e.message || String(e), ...(e.extra || {}) }); else res.end();
@@ -84,6 +99,8 @@ http.createServer((req, res) => {
   console.log(`ResearchTool running at http://localhost:${PORT}`);
   console.log(`Workspace: ${WS}`);
 });
+
+if (ROLE === 'child') restart.attach({ updater: require('./lib/routes/update').updater, busy, root: __dirname });
 
 // a background job that fails (for example while the library file is damaged) must not take the server down
 process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e && e.message ? e.message : e));

@@ -151,7 +151,7 @@ cd ResearchTool
 node server.js
 ```
 
-Then open http://localhost:4790. Your data goes to `./workspace` (created on the first start). A newer version is a `git pull` in that folder, followed by a restart; the app can also update itself (off unless you tick it).
+Then open http://localhost:4790. Your data goes to `./workspace` (created on the first start). A newer version is a `git pull` in that folder (ResearchTool then starts again by itself); the app can also update itself (off unless you tick it).
 Another data folder or port, updating and the notes for each system are in [docs/install.md](docs/install.md).
 
 ## Requirements
