@@ -142,7 +142,7 @@
     "Preparing the PDF…": "正在准备 PDF…",
     "This note is empty: there is nothing to export.": "这篇笔记是空的，没有可导出的内容。",
     "The note could not be made into a PDF:": "无法将笔记生成 PDF：",
-  }, keep: ['Claude Code'], notUi: ['{0}mm {1}mm {2}mm', 'Letter', 'table, .katex-display > .katex, mjx-container[display="true"]', 'Serena', 'Vivian', 'Uncle Fu', 'Ryan', 'Aiden', 'This is how I read a paper aloud. The method recovers geometry and appearance from a single video.'], rules: [], captureWords: [] };
+  }, keep: ['Claude Code'], notUi: ['Helvetica, Arial, sans-serif', '"Times New Roman", Times, serif', 'Menlo, Consolas, "Courier New", monospace', '{0}mm {1}mm {2}mm', 'Letter', 'table, .katex-display > .katex, mjx-container[display="true"]', 'Serena', 'Vivian', 'Uncle Fu', 'Ryan', 'Aiden', 'This is how I read a paper aloud. The method recovers geometry and appearance from a single video.'], rules: [], captureWords: [] };
   if (typeof module === 'object' && module.exports) module.exports = part;
   else (root.RT_I18N_ZH_PARTS = root.RT_I18N_ZH_PARTS || []).push(part);
 })(typeof window !== 'undefined' ? window : globalThis);
