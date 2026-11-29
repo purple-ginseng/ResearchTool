@@ -6,7 +6,8 @@
    searched and copied), nothing is uploaded, and the note itself is not changed.
    The pure part (page sizes, the scale of a wide thing, the file name) also loads in Node (scripts/test-note-pdf.js).
    API (RT.notePdf): print({ md, title, authors, year, citekey, options, paper? }) -> Promise<bool>,
-   PAGES, page(name), fit(width, room, least), fileName(citekey, title), mathBars(md). */
+   PAGES, page(name), fit(width, room, least), fileName(citekey, title), mathBars(md) (the text as it is drawn:
+   a bar inside a formula of a table row, and a "~" between two numbers, are escaped). */
 (function (root, factory) {
   const pure = factory();
   if (typeof module === 'object' && module.exports) module.exports = pure;
@@ -87,9 +88,54 @@
     for (const [e, d] of esc) { out += line.slice(at, e) + (d === 1 ? '\\|' : '\\vert' + (/[A-Za-z]/.test(line[e + 1] || '') ? ' ' : '')); at = e + 1; }
     return out + line.slice(at);
   }
+  // A "~" between two numbers is a range ("226.2~247.9 s", "3K~24K", "5~100"), but the renderer reads a pair of
+  // single "~" as strikethrough: two ranges in one paragraph struck out everything between them. Such a "~" is
+  // escaped ("\~") for drawing. Only a single one (never "~~", the strikethrough people write on purpose), with a
+  // digit before it (or a digit and a unit of up to three letters) and a number after it; not in code, not in a
+  // formula (there "~" is a space), not in an address or inside a tag.
+  function tildesOfLine(line) {
+    if (line.indexOf('~') < 0) return line;
+    const FAR = 4000; // (how far the end of a code span or a formula is looked for: a line of any length takes its length in time)
+    let out = '', at = 0;
+    for (let i = 0; i < line.length;) {
+      const ch = line[i];
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === '`') { // a code span
+        const run = /^`+/.exec(line.slice(i, i + 64))[0];
+        let end = -1;
+        for (let k = line.indexOf('`', i + run.length); k >= 0 && k - i < FAR; k = line.indexOf('`', k)) {
+          let e = k; while (line[e] === '`') e++;
+          if (e - k === run.length) { end = e; break; }
+          k = e;
+        }
+        i = end < 0 ? i + run.length : end; continue;
+      }
+      if (ch === '$') { // a formula: "$" with text right after it, up to a "$" with text right before it and no digit after
+        const d = line[i + 1] === '$' ? 2 : 1;
+        let end = -1;
+        if (line[i + d] && !/\s/.test(line[i + d]) && !(d === 1 && /^\d[\d.,]*(?:\s|$)/.test(line.slice(i + 1, i + 40)))) { // (not money: "$5 and ...")
+          for (let k = line.indexOf('$', i + d); k >= 0 && k - i < FAR; k = line.indexOf('$', k + 1)) {
+            if (line[k - 1] === '\\' || /\s/.test(line[k - 1])) continue;
+            if (d === 2 ? line[k + 1] === '$' : !/\d/.test(line[k + 1] || '')) { end = k + d; break; }
+          }
+        }
+        i = end < 0 ? i + d : end; continue;
+      }
+      if (ch === '<') { const m = /^<\/?[A-Za-z][^<>]*>/.exec(line.slice(i, i + 2000)); if (m) { i += m[0].length; continue; } }
+      if (ch === ']' && line[i + 1] === '(') { const e = line.indexOf(')', i + 2); if (e > 0) { i = e + 1; continue; } }
+      if (ch === ':' && line[i + 1] === '/' && line[i + 2] === '/') { while (i < line.length && !/[\s<>)\]]/.test(line[i])) i++; continue; } // an address
+      if (ch === '~') {
+        let e = i; while (line[e] === '~') e++;
+        if (e - i === 1 && /\d[A-Za-z%°]{0,3}$/.test(line.slice(Math.max(0, i - 4), i)) && /^[-+]?\.?\d/.test(line.slice(i + 1, i + 4))) { out += line.slice(at, i) + '\\~'; at = i + 1; }
+        i = e; continue;
+      }
+      i++;
+    }
+    return at ? out + line.slice(at) : line;
+  }
   function mathBars(md) {
     const lines = String(md == null ? '' : md).split('\n');
-    let fence = null, table = false, list = false;
+    let fence = null, table = false, list = false, block = false; // block: inside a "$$" formula of several lines
     for (let n = 0; n < lines.length; n++) {
       const line = lines[n], q = QUOTE.exec(line)[0], quoted = q.indexOf('>') >= 0, rest = line.slice(q.length).replace(/\r$/, '');
       if (fence) {
@@ -99,15 +145,18 @@
       const f = /^(`{3,}|~{3,})(.*)$/.exec(rest);
       if (f && !(f[1][0] === '`' && f[2].indexOf('`') >= 0)) { fence = { ch: f[1][0], len: f[1].length, quoted }; table = false; continue; }
       if (!rest.trim()) { table = false; continue; }
+      if (/^\s*\$\$/.test(rest) ? !/\$\$\s*$/.test(rest.replace(/^\s*\$\$/, '')) : block && /\$\$\s*$/.test(rest)) { block = !block; continue; }
+      if (block) continue;
       const indent = /^[ \t]*/.exec(line.replace(/^[ \t]*(?:>[ \t]?)+/, ''))[0].replace(/\t/g, '    ').length;
       if (/^(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/.test(rest)) list = true; else if (indent === 0 && !quoted && !table) list = false;
+      if (!(indent >= 4 && !list)) lines[n] = tildesOfLine(line); // (not what is indented as code)
       if (!table) {
         // a table starts with a header and the line of dashes under it
         const under = n + 1 < lines.length ? lines[n + 1].slice(QUOTE.exec(lines[n + 1])[0].length).replace(/\r$/, '') : '';
         if (rest.indexOf('|') < 0 || under.indexOf('-') < 0 || under.indexOf('|') < 0 || !DELIM.test(under) || (indent >= 4 && !list)) continue;
         table = true;
       }
-      if (line.indexOf('$') >= 0 && line.indexOf('|') >= 0) lines[n] = barsOfRow(line);
+      if (line.indexOf('$') >= 0 && line.indexOf('|') >= 0) lines[n] = barsOfRow(lines[n]);
     }
     return lines.join('\n');
   }
