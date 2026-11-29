@@ -80,6 +80,22 @@ test('mathBars: a bar inside a formula of a table row no longer ends the cell; e
   assert.ok(Date.now() - t < 3000, 'a very long row takes no time to speak of (' + (Date.now() - t) + ' ms)');
 });
 
+test('mathBars: a "~" between two numbers is a range, not half of a strikethrough; real strikethrough, code, formulas and addresses stay', () => {
+  const M = N.mathBars;
+  assert.equal(M('（226.2~247.9 s/条），（100.7~123.6 s），仅 **1.0~1.5 s**，**3K~24K** 条（5~100 小时）'), '（226.2\\~247.9 s/条），（100.7\\~123.6 s），仅 **1.0\\~1.5 s**，**3K\\~24K** 条（5\\~100 小时）');
+  assert.equal(M('-5~-3, 10%~20%, 2s~.5s, 30°~45°, v0.1.8~0.1.9'), '-5\\~-3, 10%\\~20%, 2s\\~.5s, 30°\\~45°, v0.1.8\\~0.1.9');
+  assert.equal(M('~~old 1~2 text~~'), '~~old 1\\~2 text~~', 'inside a strikethrough too');
+  assert.equal(M('- item 1~2\n\n> quote 3~4\n\n| a | b |\n| --- | --- |\n| 5~6 | $p(a|b)$ 7~8 |'), '- item 1\\~2\n\n> quote 3\\~4\n\n| a | b |\n| --- | --- |\n| 5\\~6 | $p(a\\|b)$ 7\\~8 |');
+  for (const same of ['~~gone~~ and ~struck~ stay', 'H~2~O', 'about ~5 cm', '5 ~ 10', '5~ 10', 'a~b', '1~~2', '1~~~2', '5\\~10', '`5~10` and ``a 1~2 ` b``', '$a~b$ and $1~2$ and $$3~4$$', '$$\n1~2\n$$', '$$ x\n1~2\ny $$',
+    '[l](http://x.org/~u/1~2) http://a.b/1~2 <a href="1~2">x</a>', '    7~8 indented code', '```\n1~2\n```', '~~~\n1~2\n~~~', '', 'no tilde at all'])
+    assert.equal(M(same), same, same);
+  assert.equal(M('$$\n1~2\n$$\n3~4'), '$$\n1~2\n$$\n3\\~4', 'after a formula of several lines the text counts again');
+  assert.equal(M('costs $5 and 1~2 or $x$ 3~4'), 'costs $5 and 1\\~2 or $x$ 3\\~4', 'a "$" that is money hides nothing');
+  for (const t of ['a 1~2 b 3~4', '| a |\n| --- |\n| $a|b$ 1~2 |']) { const once = M(t); assert.notEqual(once, t); assert.equal(M(once), once, 'not a second time: ' + t); }
+  assert.equal(M('a\n1~2\r\nb').split('\n').length, 3);
+  const t0 = Date.now(); M('1~2 '.repeat(50000)); M('$a 1~2 '.repeat(30000)); M('`'.repeat(100000) + '1~2'); M('`a 1~2 '.repeat(30000)); M('$a$1 3~4 '.repeat(30000)); assert.ok(Date.now() - t0 < 3000, 'a very long line takes no time to speak of (' + (Date.now() - t0) + ' ms)');
+});
+
 test('the page loads note-pdf.js before the reader; the note menu offers the export; nothing leaves the computer', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/note-pdf.js') > 0 && html.indexOf('js/note-pdf.js') < html.indexOf('js/reader.js'));
