@@ -181,7 +181,10 @@ not repeated: the look just made (?local=1) answers that afresh.
 
 The banner: `update-restart` while GET /api/update/status says restartNeeded (the text is "was updated to vX
 (commit)" only when this server installed it or the commit on disk differs from the running one; the "interrupted"
-sentence, tone warn, when a fast-forward stopped half way; the neutral "files are newer" sentence otherwise). While
+sentence, tone warn, when a fast-forward stopped half way; the neutral "files are newer" sentence otherwise). Both
+end with "It starts again by itself as soon as nothing is running." when the answer's autoRestart says so ({on:
+true} and waiting is not 'blocked' - the server runs under its launcher, lib/restart.js), else with the "Restart it
+to finish" instruction. While
 it shows, the status is asked every 20 seconds; when restartNeeded is false again the banner is removed, and if the
 running version is not the one this page was loaded from, `update-reload` ("ResearchTool was restarted with another
 version. Reload this page to use it.", button "Reload now") takes its place.

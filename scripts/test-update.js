@@ -360,6 +360,13 @@ function plantHook(app, name, marker) {
     const b = p.banners.get('update-restart');
     assert.ok(b && b.dismissible === false); assert.match(b.text, /^ResearchTool was updated to v1\.1\.0 \(bbbbbbb\)\. Restart it to finish/);
     assert.equal(p.fast(), 1, 'while a restart is awaited the status is looked at often, not once an hour');
+    { // under the launcher (lib/restart.js) the notice says that it starts again by itself - unless the new files cannot be started
+      const q = page([ST(), { ...after, autoRestart: { on: true, waiting: 'busy' } }, { ...after, autoRestart: { on: true, waiting: 'blocked', why: 'files' } }, ST({ version: '1.1.0', restartNeeded: true, autoRestart: { on: true, waiting: 'settling' } })]);
+      await q.RT.update.status(); await q.RT.update.status();
+      assert.equal(q.banners.get('update-restart').text, 'ResearchTool was updated to v1.1.0 (bbbbbbb). It starts again by itself as soon as nothing is running.');
+      await q.RT.update.status(); assert.match(q.banners.get('update-restart').text, /cannot be started as they are: the terminal says why.*do not restart it/);
+      await q.RT.update.status(); assert.equal(q.banners.get('update-restart').text, 'The ResearchTool files on this computer are newer than the program that is running. It starts again by itself as soon as nothing is running.');
+    }
     assert.equal(p.asked.every((u) => u === '/api/update/status'), true, 'the plain status: nothing of git, nothing of the network');
     await assert.rejects(p.RT.update.status()); // Ctrl+C: the notice stays
     assert.ok(p.banners.has('update-restart'));
@@ -1270,7 +1277,8 @@ function plantHook(app, name, marker) {
     const next = fx.push({ 'package.json': PKG('1.1.0') }), h = head(fx.app);
     let r = await route(handle, 'GET', '/api/update/status');
     assert.equal(r.code, 200);
-    assert.deepEqual(Object.keys(r.data).sort(), ['ahead', 'auto', 'available', 'behind', 'checking', 'commit', 'disabled', 'lastCheck', 'reason', 'restartNeeded', 'running', 'supported', 'updated', 'version']);
+    assert.deepEqual(Object.keys(r.data).sort(), ['ahead', 'auto', 'autoRestart', 'available', 'behind', 'checking', 'commit', 'disabled', 'lastCheck', 'reason', 'restartNeeded', 'running', 'supported', 'updated', 'version']);
+    assert.deepEqual(r.data.autoRestart, { on: false, waiting: null }, 'this process has no launcher: nothing starts again by itself');
     assert.deepEqual(fx.calls, [], 'the status: no git, no network, nothing written');
     r = await route(handle, 'GET', '/api/update/status?local=1');
     assert.equal(r.data.supported, true); assert.equal(fx.fetched(), 0); assert.ok(fx.calls.length > 0);

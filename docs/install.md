@@ -44,7 +44,7 @@ system is in "macOS, Linux and Windows".
 ## Updating
 
 ResearchTool is installed with `git clone https://github.com/purple-ginseng/ResearchTool`. A newer version is a
-`git pull` in that folder, followed by a restart (`Ctrl+C` in the terminal, then `node server.js` again). Your data
+`git pull` in that folder; ResearchTool then starts again by itself (see below). Your data
 - `workspace/` and the default backup folder `backups/` - is not part of the repository and an update never touches
 it.
 
@@ -54,18 +54,26 @@ it.
   little after it starts, and then about once a day while it runs, whether there is a newer version; when there
   is, it downloads and installs the new program code by itself, without asking each time. That is the whole
   decision: with the box ticked, whatever is pushed to the `main` branch of the official repository runs on your
-  computer within a day - the new pages at the next reload, the new server code after the next restart. Leave the
+  computer within a day - the new pages at the next reload, the new server code once it has started again. Leave the
   box unticked if you would rather read what changed first.
 - **Check for updates now** works with the box unticked too. It asks once and installs nothing; when there is a
   newer version it shows it and offers **Update now**, which downloads and installs it. Pressed within a minute
   of the check, "Update now" installs exactly the version that was shown without asking GitHub again; later it
   asks once more first.
-- After an update a notice under the header says "ResearchTool was updated to vX (abc1234). Restart it to finish:
-  stop it in the terminal (Ctrl+C) and run node server.js again." and stays until you do. Nothing restarts by
-  itself. Until the restart the pages are already the new ones while the server still runs the old code, so
-  restart soon. After the restart the notice goes by itself within half a minute; a tab that was open since
-  before the update then asks to be reloaded ("ResearchTool was restarted with another version. Reload this
-  page to use it.").
+- After an update - by the app, or a `git pull` of your own - a notice under the header says "ResearchTool was
+  updated to vX (abc1234). It starts again by itself as soon as nothing is running." Until then the pages are
+  already the new ones while the server still runs the old code. **ResearchTool starts again by itself**:
+  `node server.js` is two processes, a small launcher and the server, and the launcher starts a new server when
+  the program files on disk are another version than the one that runs. It waits for a quiet moment - no request
+  being answered (an AI answer that is being written is never cut off), nothing saved in the last 15 seconds, no
+  tool (LaTeX, git, an AI call) and no job (a venue check, a backup) at work - and it does not do it at all when
+  an update stopped half way, or when the new program files cannot be started (a file that is still being
+  written, a version that needs a newer Node.js, git in the middle of a merge): the notice then says so, and the
+  terminal says what is wrong. Ctrl+C stops both processes as before. After the restart the notice goes by
+  itself within half a minute; a tab that was open since before the update then asks to be reloaded
+  ("ResearchTool was restarted with another version. Reload this page to use it."). `RT_NO_RESTART=1` switches
+  this off: one process, and you restart it yourself (`Ctrl+C`, then `node server.js` again). The first update
+  to this version from an older one still needs that restart by hand once.
 
 An update is only ever a fast-forward of an untouched clone of the official repository. It is not tried - and the
 line under the checkbox says why, and what to do - when:

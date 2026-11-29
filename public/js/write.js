@@ -2413,7 +2413,7 @@ async function renderPage(p) {
     const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     const tl = document.createElement('div'); tl.className = 'textLayer'; tl.style.setProperty('--scale-factor', scale);
-    try { await pdfjsLib.renderTextLayer({ textContentSource: await page.getTextContent(), container: tl, viewport: page.getViewport({ scale }) }).promise; } catch { /* the page still shows without selectable text */ }
+    try { await pdfjsLib.renderTextLayer({ textContentSource: RT.pdfTextFonts(await page.getTextContent()), container: tl, viewport: page.getViewport({ scale }) }).promise; } catch { /* the page still shows without selectable text */ }
     if (gen === PV.gen && scale === PV.scale && PV.pages[p.n - 1] === p) {
       p.el.querySelectorAll('canvas, .textLayer, .pn-links').forEach((x) => x.remove());
       p.el.prepend(c, tl); p.canvas = c; p.scale = scale; ok = true;

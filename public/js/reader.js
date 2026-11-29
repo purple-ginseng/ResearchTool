@@ -854,6 +854,12 @@
         if (destroyed || at !== scale) return;
         const tc = await page.getTextContent();
         if (destroyed || at !== scale) return;
+        // pdf.js sizes every run of text by measuring it on a canvas in the family named here - a generic one
+        // ("sans-serif"), which the browser resolves by language: under the Chinese display language the page
+        // draws Latin text in a wider font than the canvas measured, and every selection, highlight and underlined
+        // key point ran past the end of its line. Named fonts first: the same on the canvas and on the page.
+        // (RT.pdfTextFonts, core.js; the preview of the Write tab does the same)
+        RT.pdfTextFonts(tc);
         await pdfjsLib.renderTextLayer({ textContentSource: tc, container: layer, viewport: vp }).promise;
         // as in pdf.js' own viewer: a catch-all element that keeps a drag selection from jumping to distant
         // text runs while the pointer is between two lines

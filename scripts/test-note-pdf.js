@@ -101,5 +101,20 @@ test('the page loads note-pdf.js before the reader; the note menu offers the exp
   assert.match(src, /break-inside: avoid/); assert.match(src, /@page \{ size:/);
 });
 
+test('the text of a PDF page is measured and drawn in named fonts, the same in every display language', () => {
+  // (a generic family is resolved by language: under the Chinese display language the page drew Latin text wider
+  // than pdf.js had measured it, and highlights and underlined key points ran past the end of their lines)
+  const reader = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'reader.js'), 'utf8');
+  const coreJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'core.js'), 'utf8');
+  const m = /const TEXT_FONTS = (\{[^\n]+\});/.exec(coreJs); assert.ok(m);
+  const fonts = new Function('return ' + m[1])();
+  assert.deepEqual(Object.keys(fonts).sort(), ['monospace', 'sans-serif', 'serif']);
+  for (const [generic, stack] of Object.entries(fonts)) { assert.ok(stack.endsWith(', ' + generic), stack); assert.ok(stack.split(',').length >= 3, 'named fonts in front: ' + stack); }
+  const at = reader.indexOf('RT.pdfTextFonts(tc)');
+  assert.ok(at > 0 && at < reader.indexOf('pdfjsLib.renderTextLayer('), 'before the text layer is made');
+  const write = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'write.js'), 'utf8');
+  assert.equal((reader + write).split('renderTextLayer(').length - 1, 2); assert.match(write, /renderTextLayer\(\{ textContentSource: RT\.pdfTextFonts\(/, 'the preview of the Write tab too');
+});
+
 console.log(`\n${n - failed} of ${n} passed`);
 process.exit(failed ? 1 : 0);

@@ -4,7 +4,8 @@
      up when a newer version was found and installs it. Both work with the box unticked.
    - The restart notice: after an update the files on disk are new, but the server that is running still has the old
      code in memory. A banner under the header says so until ResearchTool is started again (it cannot be dismissed:
-     the page and the server are of two versions until then). Looked at when the page loads, once an hour, when
+     the page and the server are of two versions until then). Where the server runs under its launcher
+     (lib/restart.js; the answer's autoRestart) it starts again by itself, and the notice says so. Looked at when the page loads, once an hour, when
      the tab is shown again, and every 20 seconds while a restart is awaited - GET /api/update/status, which asks
      nothing of the network and starts no program. Once the server runs the new version the notice goes; a page
      that was loaded from the older files is then told to reload (banner update-reload). A fast-forward that
@@ -67,6 +68,13 @@
     if (r.reason === 'interrupted') return WHY.interrupted; // half updated: repair first - a restart would start a mix of two versions
     const run = r.running || {}, moved = !!r.updated || !!(r.commit && run.commit && r.commit !== run.commit);
     const v = (r.updated && r.updated.version) || r.version, c = (r.updated && r.updated.to) || r.commit;
+    // the server starts again by itself (lib/restart.js) unless it runs without its launcher, or the new files cannot be started
+    const ar = r.autoRestart || {}, self = !!(ar.on && ar.waiting !== 'blocked');
+    // the new files cannot be started (one is cut short, they need another Node.js, git is in the middle of
+    // something): a restart by hand would take the app down - what is wrong is said in the terminal
+    if (ar.on && ar.waiting === 'blocked' && (ar.why === 'files' || ar.why === 'git')) return 'The ResearchTool files on this computer were changed, but they cannot be started as they are: the terminal says why. ResearchTool keeps running the version it has; do not restart it until that is put right.';
+    if (self) return moved && v && c ? `ResearchTool was updated to v${v} (${c}). It starts again by itself as soon as nothing is running.`
+      : 'The ResearchTool files on this computer are newer than the program that is running. It starts again by itself as soon as nothing is running.';
     return moved && v && c ? `ResearchTool was updated to v${v} (${c}). Restart it to finish: stop it in the terminal (Ctrl+C) and run node server.js again.`
       : 'The ResearchTool files on this computer are newer than the program that is running. Restart it to finish: stop it in the terminal (Ctrl+C) and run node server.js again.';
   };
