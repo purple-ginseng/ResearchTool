@@ -116,5 +116,30 @@ test('the text of a PDF page is measured and drawn in named fonts, the same in e
   assert.equal((reader + write).split('renderTextLayer(').length - 1, 2); assert.match(write, /renderTextLayer\(\{ textContentSource: RT\.pdfTextFonts\(/, 'the preview of the Write tab too');
 });
 
+test('refit: saved highlight boxes that overrun their lines (the old fault) get the boxes of the text; every other difference is left alone', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'highlights.js'), 'utf8');
+  const m = /\/\/ <refit>\n([\s\S]+?)\/\/ <\/refit>/.exec(src); assert.ok(m);
+  const refit = new Function(m[1] + '; return refit;')();
+  const fresh = [[3, 0.10, 0.20, 0.50, 0.012], [3, 0.10, 0.215, 0.80, 0.012], [3, 0.10, 0.23, 0.30, 0.012]];
+  const old = [[3, 0.107, 0.20, 0.536, 0.012], [3, 0.10, 0.215, 0.858, 0.012], [3, 0.10, 0.2305, 0.322, 0.0125]]; // 7 % too wide, the first begins inside a line
+  assert.deepEqual(refit(old, fresh), fresh);
+  assert.deepEqual(refit([old[2], old[0], old[1]], fresh), fresh, 'in any order');
+  assert.equal(refit(fresh, fresh), null, 'right already');
+  assert.equal(refit(fresh.map((r) => [r[0], r[1] + 0.002, r[2], r[3] + 0.001, r[4]]), fresh), null, 'a hair of difference is not the fault');
+  assert.equal(refit(old.slice(0, 2), fresh), null, 'another number of lines');
+  assert.equal(refit(old.map((r) => [r[0], r[1], r[2] + 0.02, r[3], r[4]]), fresh), null, 'other lines');
+  assert.equal(refit(old.map((r) => [4, ...r.slice(1)]), fresh), null, 'another page');
+  assert.equal(refit([[3, 0.10, 0.20, 0.30, 0.012]], [[3, 0.10, 0.20, 0.50, 0.012]]), null, 'shorter than the text: not that fault');
+  assert.equal(refit([[3, 0.05, 0.20, 0.55, 0.012]], [[3, 0.10, 0.20, 0.50, 0.012]]), null, 'begins before the text');
+  assert.equal(refit([[3, 0.15, 0.20, 0.45, 0.012]], [[3, 0.10, 0.20, 0.50, 0.012]]), null, 'begins later and ends where the text ends: a selection of its own, not the fault');
+  assert.equal(refit([[3, 0.15, 0.20, 0.47, 0.012]], [[3, 0.10, 0.20, 0.50, 0.012]]), null, 'moved right by more than it overruns');
+  assert.equal(refit([[3, 0.10, 0.20, 0.75, 0.012]], [[3, 0.10, 0.20, 0.50, 0.012]]), null, 'far too wide: something else');
+  assert.equal(refit([], []), null); assert.equal(refit(null, fresh), null);
+  assert.match(src, /if \(!range \|\| letters\(range\.toString\(\)\) < 0\.97 \* letters\(h\.text\)\) return;/, 'only where the whole passage was found');
+  assert.match(src, /h\.rects\.every\(\(r\) => r\[0\] === n\)/, 'only a highlight of one page');
+  const route = fs.readFileSync(path.join(__dirname, '..', 'lib', 'routes', 'highlights.js'), 'utf8');
+  assert.match(route, /if \(b\.rects !== undefined\) h\.rects = cleanRects\(b\.rects, h\.page\);/);
+});
+
 console.log(`\n${n - failed} of ${n} passed`);
 process.exit(failed ? 1 : 0);
