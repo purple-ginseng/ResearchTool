@@ -16,6 +16,29 @@ RT.highlights = (() => {
   const ICON_MARKER = 'highlight';
   const DOCK_MIN = 480; // the list docks beside the pages when they keep at least this width, and lies over them otherwise
   const KIND = { mark: 'Highlight', quote: 'Quoted in the note', kp: 'Key point' };
+  // Until v0.1.8 the text layer of a page was too wide under the Chinese display language (reader.js,
+  // RT.pdfTextFonts), and a highlight saved then kept boxes that run past the end of their lines. refit(): the
+  // saved boxes of one page against the boxes its text has now -> the new boxes when the saved ones are the same
+  // lines and overrun them to the right (never by more than a tenth of the page: the old fault was 7 %), else null.
+  // <refit>
+  function refit(stored, fresh) {
+    if (!Array.isArray(stored) || !Array.isArray(fresh) || !stored.length || stored.length !== fresh.length) return null;
+    const byPlace = (x, y) => x[2] - y[2] || x[1] - y[1];
+    const a = [...stored].sort(byPlace), b = [...fresh].sort(byPlace);
+    let wide = false;
+    for (let i = 0; i < a.length; i++) {
+      const s = a[i], f = b[i];
+      if (s[0] !== f[0]) return null;
+      if (Math.min(s[2] + s[4], f[2] + f[4]) - Math.max(s[2], f[2]) < 0.6 * Math.min(s[4], f[4])) return null; // not the same line
+      const left = s[1] - f[1], right = s[1] + s[3] - (f[1] + f[3]);
+      // the fault stretched a line from its beginning: the end ran over, and the start moved right by no more than that
+      if (left < -0.004 || right < -0.004 || right > 0.1 || left > right + 0.004) return null; // somewhere else, shorter, or begun later: not that fault
+      if (right > 0.006) wide = true;
+    }
+    return wide ? b : null;
+  }
+  // </refit>
+  const letters = (t) => (String(t || '').match(/[\p{L}\p{N}]/gu) || []).length;
   const lastColor = () => { const c = ls.get('rt.hl.color', 'yellow'); return COLORS.includes(c) ? c : 'yellow'; };
 
   // markup: the colour dots of the selection popover, and the toolbar button that opens the list
@@ -137,6 +160,27 @@ RT.highlights = (() => {
         layer.append(g);
       }
       el.insertBefore(layer, text);
+      setTimeout(() => repair(n), 0);
+    }
+    // the boxes of the highlights of page n measured again, once per highlight and page view: one that still has
+    // the too-wide boxes of the old fault (refit) is saved with the right ones. Only where the whole passage is
+    // found on the page as it was saved, and only a highlight that lies on this one page.
+    const fitted = new Set();
+    function repair(n) {
+      if (dead || state !== 'ok') return;
+      const el = a.pageEl(n);
+      if (!el || !el.offsetWidth || !$('.textLayer', el)) return;
+      const todo = list.filter((h) => !fitted.has(h.id) && h.text && h.rects.every((r) => r[0] === n));
+      if (!todo.length) return;
+      let ranges = [];
+      try { ranges = a.passages(n, todo.map((h) => h.text)) || []; } catch { return; }
+      todo.forEach((h, i) => {
+        fitted.add(h.id);
+        const range = ranges[i];
+        if (!range || letters(range.toString()) < 0.97 * letters(h.text)) return;
+        const rects = refit(h.rects, rectsOf(range).filter((r) => r[0] === n));
+        if (rects) serial(() => api(`${base}/${h.id}`, { method: 'PUT', json: { rects } })).then((r) => { if (!dead) changed(r); }).catch(() => { /* it stays as it was */ });
+      });
     }
     function drawAll() { stale = false; for (const el of $$('.rd-page', a.pagesEl)) draw(Number(el.dataset.page)); }
     const drawSoon = debounce(drawAll, 60);
